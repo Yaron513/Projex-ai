@@ -9,11 +9,10 @@ import {
   BarChart3,
   Target,
   Settings,
-  Sparkles,
 } from 'lucide-react'
 import clsx from 'clsx'
 
-const navItems = [
+const nav = [
   { href: '/', label: 'דשבורד', icon: LayoutDashboard },
   { href: '/projects', label: 'פרויקטים', icon: FolderKanban },
   { href: '/ai-planner', label: 'תכנון AI', icon: BrainCircuit },
@@ -25,24 +24,22 @@ export default function Sidebar() {
   const pathname = usePathname()
 
   return (
-    <aside className="w-64 bg-white border-l border-surface-200 h-screen sticky top-0 flex flex-col">
+    <aside className="hidden lg:flex w-[220px] flex-col border-l border-slate-200 bg-white h-screen sticky top-0">
       {/* Logo */}
-      <div className="p-6 border-b border-surface-200">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="w-9 h-9 bg-gradient-to-br from-primary-500 to-primary-700 rounded-lg flex items-center justify-center">
-            <Sparkles className="w-5 h-5 text-white" />
+      <div className="h-16 flex items-center px-5 border-b border-slate-100">
+        <Link href="/" className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center">
+            <span className="text-white font-bold text-sm">P</span>
           </div>
-          <div>
-            <h1 className="text-lg font-bold text-surface-900">PROJEX AI</h1>
-            <p className="text-[10px] text-surface-400 -mt-0.5">ניהול פרויקטים חכם</p>
-          </div>
+          <span className="text-[15px] font-bold text-slate-900 tracking-tight">PROJEX AI</span>
         </Link>
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 p-4 space-y-1">
-        {navItems.map((item) => {
-          const isActive = pathname === item.href ||
+      {/* Nav */}
+      <nav className="flex-1 px-3 py-4 space-y-0.5">
+        {nav.map((item) => {
+          const active =
+            pathname === item.href ||
             (item.href !== '/' && pathname.startsWith(item.href))
           const Icon = item.icon
 
@@ -51,26 +48,31 @@ export default function Sidebar() {
               key={item.href}
               href={item.href}
               className={clsx(
-                'flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-primary-50 text-primary-700 border border-primary-200'
-                  : 'text-surface-600 hover:bg-surface-50 hover:text-surface-900'
+                'flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors',
+                active
+                  ? 'bg-brand-50 text-brand-700'
+                  : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'
               )}
             >
-              <Icon className="w-5 h-5" />
+              <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.2 : 1.8} />
               {item.label}
             </Link>
           )
         })}
       </nav>
 
-      {/* Footer */}
-      <div className="p-4 border-t border-surface-200">
+      {/* Bottom */}
+      <div className="px-3 pb-4">
         <Link
           href="/settings"
-          className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm text-surface-500 hover:bg-surface-50 hover:text-surface-700 transition-colors"
+          className={clsx(
+            'flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors',
+            pathname === '/settings'
+              ? 'bg-brand-50 text-brand-700'
+              : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
+          )}
         >
-          <Settings className="w-5 h-5" />
+          <Settings className="w-[18px] h-[18px]" strokeWidth={1.8} />
           הגדרות
         </Link>
       </div>

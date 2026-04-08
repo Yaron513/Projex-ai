@@ -5,154 +5,94 @@ import { useRouter } from 'next/navigation'
 import { ArrowRight, Save, Loader2 } from 'lucide-react'
 import Link from 'next/link'
 
-const PROJECT_TYPES = [
+const TYPES = [
+  { value: 'general', label: 'כללי' },
   { value: 'construction', label: 'בנייה' },
   { value: 'software', label: 'תוכנה' },
   { value: 'marketing', label: 'שיווק' },
   { value: 'event', label: 'אירועים' },
-  { value: 'general', label: 'כללי' },
 ]
 
 export default function NewProjectPage() {
   const router = useRouter()
-  const [loading, setLoading] = useState(false)
-  const [form, setForm] = useState({
-    name: '',
-    type: 'general',
-    description: '',
-    startDate: '',
-    endDate: '',
-    budget: '',
-  })
+  const [busy, setBusy] = useState(false)
+  const [f, setF] = useState({ name: '', type: 'general', description: '', startDate: '', endDate: '', budget: '' })
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.name.trim()) return
-
-    setLoading(true)
+    if (!f.name.trim()) return
+    setBusy(true)
     try {
       const res = await fetch('/api/projects', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: form.name,
-          type: form.type,
-          description: form.description,
-          startDate: form.startDate || null,
-          endDate: form.endDate || null,
-          budget: form.budget ? parseFloat(form.budget) : null,
+          name: f.name, type: f.type, description: f.description,
+          startDate: f.startDate || null, endDate: f.endDate || null,
+          budget: f.budget ? parseFloat(f.budget) : null,
         }),
       })
-
-      if (res.ok) {
-        const project = await res.json()
-        router.push(`/projects/${project.id}`)
-      }
-    } finally {
-      setLoading(false)
-    }
+      if (res.ok) { const p = await res.json(); router.push(`/projects/${p.id}`) }
+    } finally { setBusy(false) }
   }
 
   return (
-    <div className="page-container max-w-2xl">
+    <div className="page-shell max-w-xl">
       <div className="flex items-center gap-3 mb-6">
-        <Link
-          href="/projects"
-          className="p-2 rounded-lg hover:bg-surface-100 transition-colors"
-        >
-          <ArrowRight className="w-5 h-5 text-surface-400" />
+        <Link href="/projects" className="p-2 rounded-lg hover:bg-slate-100 transition-colors">
+          <ArrowRight className="w-5 h-5 text-slate-400" />
         </Link>
         <div>
           <h1 className="page-title">פרויקט חדש</h1>
-          <p className="text-surface-500 text-sm">הזן את פרטי הפרויקט ליצירת פרויקט חדש</p>
+          <p className="page-desc">הזן את פרטי הפרויקט</p>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="card p-6 space-y-5">
-        {/* Name */}
-        <div>
-          <label className="block text-sm font-medium text-surface-700 mb-1.5">שם הפרויקט *</label>
-          <input
-            type="text"
-            className="input"
-            placeholder="לדוגמה: בניית בית מגורים בהרצליה"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            required
-          />
-        </div>
+      <form onSubmit={submit} className="card p-5 md:p-6 space-y-4">
+        <Field label="שם הפרויקט *">
+          <input className="input" placeholder="לדוגמה: בניית בית מגורים בהרצליה" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} required />
+        </Field>
 
-        {/* Type */}
-        <div>
-          <label className="block text-sm font-medium text-surface-700 mb-1.5">סוג פרויקט</label>
-          <select
-            className="input"
-            value={form.type}
-            onChange={(e) => setForm({ ...form, type: e.target.value })}
-          >
-            {PROJECT_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
-            ))}
+        <Field label="סוג">
+          <select className="input" value={f.type} onChange={e => setF({ ...f, type: e.target.value })}>
+            {TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
-        </div>
+        </Field>
 
-        {/* Description */}
-        <div>
-          <label className="block text-sm font-medium text-surface-700 mb-1.5">תיאור</label>
-          <textarea
-            className="textarea"
-            rows={4}
-            placeholder="תאר את מטרות הפרויקט, היקפו ודרישותיו..."
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-          />
-        </div>
+        <Field label="תיאור">
+          <textarea className="textarea" rows={3} placeholder="מטרות, היקף ודרישות..." value={f.description} onChange={e => setF({ ...f, description: e.target.value })} />
+        </Field>
 
-        {/* Dates */}
         <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-surface-700 mb-1.5">תאריך התחלה</label>
-            <input
-              type="date"
-              className="input"
-              value={form.startDate}
-              onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-surface-700 mb-1.5">תאריך יעד</label>
-            <input
-              type="date"
-              className="input"
-              value={form.endDate}
-              onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-            />
-          </div>
+          <Field label="תאריך התחלה">
+            <input type="date" className="input" value={f.startDate} onChange={e => setF({ ...f, startDate: e.target.value })} />
+          </Field>
+          <Field label="תאריך יעד">
+            <input type="date" className="input" value={f.endDate} onChange={e => setF({ ...f, endDate: e.target.value })} />
+          </Field>
         </div>
 
-        {/* Budget */}
-        <div>
-          <label className="block text-sm font-medium text-surface-700 mb-1.5">תקציב (₪)</label>
-          <input
-            type="number"
-            className="input"
-            placeholder="0"
-            value={form.budget}
-            onChange={(e) => setForm({ ...form, budget: e.target.value })}
-          />
-        </div>
+        <Field label="תקציב (₪)">
+          <input type="number" className="input" placeholder="0" value={f.budget} onChange={e => setF({ ...f, budget: e.target.value })} />
+        </Field>
 
-        {/* Submit */}
         <div className="flex gap-3 pt-2">
-          <button type="submit" className="btn-primary flex items-center gap-2" disabled={loading}>
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          <button type="submit" className="btn-primary text-sm" disabled={busy}>
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             צור פרויקט
           </button>
-          <Link href="/projects" className="btn-secondary">
-            ביטול
-          </Link>
+          <Link href="/projects" className="btn-secondary text-sm">ביטול</Link>
         </div>
       </form>
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="block text-sm font-medium text-slate-700 mb-1.5">{label}</label>
+      {children}
     </div>
   )
 }

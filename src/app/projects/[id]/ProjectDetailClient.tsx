@@ -3,187 +3,116 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  CheckCircle2,
-  Circle,
-  Clock,
-  AlertCircle,
-  ChevronDown,
-  ChevronUp,
-  Plus,
-  Flag,
-  Loader2,
-  Trash2,
+  CheckCircle2, Circle, Clock, AlertCircle,
+  ChevronDown, ChevronUp, Plus, Flag,
+  Loader2, Trash2, GanttChart,
 } from 'lucide-react'
 import {
-  getStatusColor,
-  getStatusLabel,
-  getPriorityColor,
-  getPriorityLabel,
-  formatDate,
+  statusChipClass, statusLabel,
+  priorityChipClass, priorityLabel, formatDate, formatDateShort,
 } from '@/lib/utils'
 
-interface Props {
-  project: any
-  progress: number
-}
+interface Props { project: any; progress: number }
 
-export default function ProjectDetailClient({ project, progress }: Props) {
+export default function ProjectDetailClient({ project }: Props) {
   const router = useRouter()
-  const [activeTab, setActiveTab] = useState<'tasks' | 'milestones' | 'gantt'>('tasks')
-  const [expandedPhases, setExpandedPhases] = useState<string[]>(
-    project.phases.map((p: any) => p.id)
-  )
-  const [addingTask, setAddingTask] = useState(false)
-  const [newTaskName, setNewTaskName] = useState('')
-  const [savingTask, setSavingTask] = useState(false)
+  const [tab, setTab] = useState<'tasks' | 'gantt' | 'milestones'>('tasks')
+  const [open, setOpen] = useState<string[]>(project.phases.map((p: any) => p.id))
+  const [adding, setAdding] = useState(false)
+  const [newTask, setNewTask] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  const togglePhase = (id: string) => {
-    setExpandedPhases(prev =>
-      prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]
-    )
+  const togglePhase = (id: string) =>
+    setOpen(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])
+
+  const icon = (s: string) => {
+    if (s === 'completed') return <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+    if (s === 'in_progress') return <Clock className="w-4 h-4 text-brand-500" />
+    if (s === 'blocked') return <AlertCircle className="w-4 h-4 text-red-400" />
+    return <Circle className="w-4 h-4 text-slate-300" />
   }
 
-  const getTaskIcon = (status: string) => {
-    switch (status) {
-      case 'completed': return <CheckCircle2 className="w-4 h-4 text-green-500" />
-      case 'in_progress': return <Clock className="w-4 h-4 text-blue-500" />
-      case 'blocked': return <AlertCircle className="w-4 h-4 text-red-500" />
-      default: return <Circle className="w-4 h-4 text-surface-300" />
-    }
-  }
-
-  const toggleTaskStatus = async (taskId: string, currentStatus: string) => {
-    const newStatus = currentStatus === 'completed' ? 'pending' : 'completed'
+  const toggleTask = async (taskId: string, cur: string) => {
     await fetch(`/api/projects/${project.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'updateTask', taskId, status: newStatus }),
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'updateTask', taskId, status: cur === 'completed' ? 'pending' : 'completed' }),
     })
     router.refresh()
   }
 
   const addTask = async () => {
-    if (!newTaskName.trim()) return
-    setSavingTask(true)
+    if (!newTask.trim()) return
+    setBusy(true)
     await fetch(`/api/projects/${project.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'addTask',
-        name: newTaskName,
-      }),
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'addTask', name: newTask }),
     })
-    setNewTaskName('')
-    setAddingTask(false)
-    setSavingTask(false)
+    setNewTask(''); setAdding(false); setBusy(false)
     router.refresh()
   }
 
-  const deleteProject = async () => {
-    if (!confirm('האם אתה בטוח שברצונך למחוק את הפרויקט?')) return
+  const del = async () => {
+    if (!confirm('למחוק את הפרויקט?')) return
     await fetch(`/api/projects/${project.id}`, { method: 'DELETE' })
     router.push('/projects')
   }
 
-  // Calculate Gantt data
-  const ganttStartDate = project.startDate
-    ? new Date(project.startDate)
-    : project.tasks.length > 0
-      ? new Date(Math.min(...project.tasks.filter((t: any) => t.startDate).map((t: any) => new Date(t.startDate).getTime())))
-      : new Date()
+  const orphan = project.tasks.filter((t: any) => !t.phaseId)
 
-  const ganttEndDate = project.endDate
-    ? new Date(project.endDate)
-    : project.tasks.length > 0
-      ? new Date(Math.max(...project.tasks.filter((t: any) => t.endDate).map((t: any) => new Date(t.endDate).getTime())))
-      : new Date(ganttStartDate.getTime() + 90 * 24 * 60 * 60 * 1000)
-
-  const totalDays = Math.max(1, Math.ceil((ganttEndDate.getTime() - ganttStartDate.getTime()) / (1000 * 60 * 60 * 24)))
+  // Gantt calculations
+  const tasksWithDates = project.tasks.filter((t: any) => t.startDate)
+  const ganttStart = project.startDate ? new Date(project.startDate) :
+    tasksWithDates.length > 0 ? new Date(Math.min(...tasksWithDates.map((t: any) => new Date(t.startDate).getTime()))) : new Date()
+  const ganttEnd = project.endDate ? new Date(project.endDate) :
+    tasksWithDates.length > 0 ? new Date(Math.max(...tasksWithDates.map((t: any) => new Date(t.endDate || t.startDate).getTime()))) : new Date(ganttStart.getTime() + 90 * 86400000)
+  const totalDays = Math.max(1, Math.ceil((ganttEnd.getTime() - ganttStart.getTime()) / 86400000))
 
   const tabs = [
     { id: 'tasks' as const, label: 'משימות' },
+    { id: 'gantt' as const, label: 'גאנט' },
     { id: 'milestones' as const, label: 'אבני דרך' },
-    { id: 'gantt' as const, label: 'גנט' },
   ]
-
-  // Tasks not in any phase
-  const orphanTasks = project.tasks.filter((t: any) => !t.phaseId)
 
   return (
     <div>
       {/* Tabs */}
-      <div className="flex items-center gap-1 mb-6 border-b border-surface-200">
-        {tabs.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${
-              activeTab === tab.id
-                ? 'border-primary-600 text-primary-700'
-                : 'border-transparent text-surface-500 hover:text-surface-700'
+      <div className="flex items-center gap-0.5 border-b border-slate-200 mb-5">
+        {tabs.map(t => (
+          <button key={t.id} onClick={() => setTab(t.id)}
+            className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+              tab === t.id ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-700'
             }`}
-          >
-            {tab.label}
-          </button>
+          >{t.label}</button>
         ))}
         <div className="flex-1" />
-        <button
-          onClick={deleteProject}
-          className="p-2 rounded-lg hover:bg-red-50 text-surface-400 hover:text-red-500 transition-colors mb-1"
-          title="מחק פרויקט"
-        >
+        <button onClick={del} className="p-2 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 transition-colors mb-0.5" title="מחק">
           <Trash2 className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Tasks Tab */}
-      {activeTab === 'tasks' && (
-        <div className="space-y-4">
-          {/* Phases with tasks */}
+      {/* ═══ Tasks ═══ */}
+      {tab === 'tasks' && (
+        <div className="space-y-3">
           {project.phases.map((phase: any) => (
             <div key={phase.id} className="card">
-              <button
-                onClick={() => togglePhase(phase.id)}
-                className="w-full p-4 flex items-center justify-between hover:bg-surface-50 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  {expandedPhases.includes(phase.id) ? (
-                    <ChevronUp className="w-4 h-4 text-surface-400" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-surface-400" />
-                  )}
-                  <h3 className="font-medium text-surface-800">{phase.name}</h3>
-                  <span className="text-xs text-surface-400">
-                    {phase.tasks.filter((t: any) => t.status === 'completed').length}/{phase.tasks.length}
-                  </span>
+              <button onClick={() => togglePhase(phase.id)}
+                className="w-full px-4 py-3 flex items-center justify-between hover:bg-slate-50/60 transition-colors">
+                <div className="flex items-center gap-2.5">
+                  {open.includes(phase.id) ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                  <span className="text-sm font-medium text-slate-800">{phase.name}</span>
+                  <span className="text-2xs text-slate-400">{phase.tasks.filter((t: any) => t.status === 'completed').length}/{phase.tasks.length}</span>
                 </div>
-                <span className={`badge ${getStatusColor(phase.status)}`}>
-                  {getStatusLabel(phase.status)}
-                </span>
+                <span className={statusChipClass(phase.status)}>{statusLabel(phase.status)}</span>
               </button>
-
-              {expandedPhases.includes(phase.id) && (
-                <div className="border-t border-surface-100">
+              {open.includes(phase.id) && (
+                <div className="border-t border-slate-100">
                   {phase.tasks.map((task: any) => (
-                    <div
-                      key={task.id}
-                      className="px-4 py-3 flex items-center gap-3 hover:bg-surface-50 transition-colors border-b border-surface-50 last:border-0"
-                    >
-                      <button onClick={() => toggleTaskStatus(task.id, task.status)}>
-                        {getTaskIcon(task.status)}
-                      </button>
-                      <span className={`flex-1 text-sm ${task.status === 'completed' ? 'line-through text-surface-400' : 'text-surface-700'}`}>
-                        {task.name}
-                      </span>
-                      {task.isCritical && (
-                        <span className="badge-red text-[10px]">קריטי</span>
-                      )}
-                      <span className={`badge text-[10px] ${getPriorityColor(task.priority)}`}>
-                        {getPriorityLabel(task.priority)}
-                      </span>
-                      {task.duration > 0 && (
-                        <span className="text-xs text-surface-400">{task.duration} ימים</span>
-                      )}
+                    <div key={task.id} className="px-4 py-2.5 flex items-center gap-2.5 border-b border-slate-50 last:border-0 hover:bg-slate-50/40 transition-colors">
+                      <button onClick={() => toggleTask(task.id, task.status)} className="shrink-0">{icon(task.status)}</button>
+                      <span className={`flex-1 text-sm ${task.status === 'completed' ? 'line-through text-slate-400' : 'text-slate-700'}`}>{task.name}</span>
+                      {task.isCritical && <span className="chip-red text-2xs">קריטי</span>}
+                      <span className={`${priorityChipClass(task.priority)} text-2xs hidden sm:flex`}>{priorityLabel(task.priority)}</span>
+                      {task.duration > 0 && <span className="text-2xs text-slate-400 hidden sm:block">{task.duration}d</span>}
                     </div>
                   ))}
                 </div>
@@ -191,174 +120,183 @@ export default function ProjectDetailClient({ project, progress }: Props) {
             </div>
           ))}
 
-          {/* Orphan tasks */}
-          {orphanTasks.length > 0 && (
+          {orphan.length > 0 && (
             <div className="card">
-              <div className="p-4 border-b border-surface-100">
-                <h3 className="font-medium text-surface-800">משימות כלליות</h3>
+              <div className="px-4 py-3 border-b border-slate-100">
+                <span className="text-sm font-medium text-slate-800">משימות כלליות</span>
               </div>
-              {orphanTasks.map((task: any) => (
-                <div
-                  key={task.id}
-                  className="px-4 py-3 flex items-center gap-3 hover:bg-surface-50 transition-colors border-b border-surface-50 last:border-0"
-                >
-                  <button onClick={() => toggleTaskStatus(task.id, task.status)}>
-                    {getTaskIcon(task.status)}
-                  </button>
-                  <span className={`flex-1 text-sm ${task.status === 'completed' ? 'line-through text-surface-400' : 'text-surface-700'}`}>
-                    {task.name}
-                  </span>
-                  <span className={`badge text-[10px] ${getPriorityColor(task.priority)}`}>
-                    {getPriorityLabel(task.priority)}
-                  </span>
+              {orphan.map((t: any) => (
+                <div key={t.id} className="px-4 py-2.5 flex items-center gap-2.5 border-b border-slate-50 last:border-0">
+                  <button onClick={() => toggleTask(t.id, t.status)}>{icon(t.status)}</button>
+                  <span className={`flex-1 text-sm ${t.status === 'completed' ? 'line-through text-slate-400' : 'text-slate-700'}`}>{t.name}</span>
+                  <span className={`${priorityChipClass(t.priority)} text-2xs`}>{priorityLabel(t.priority)}</span>
                 </div>
               ))}
             </div>
           )}
 
-          {/* Add Task */}
-          {addingTask ? (
+          {adding ? (
             <div className="card p-4 flex items-center gap-3">
-              <input
-                type="text"
-                className="input flex-1"
-                placeholder="שם המשימה..."
-                value={newTaskName}
-                onChange={(e) => setNewTaskName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && addTask()}
-                autoFocus
-              />
-              <button onClick={addTask} className="btn-primary text-sm" disabled={savingTask}>
-                {savingTask ? <Loader2 className="w-4 h-4 animate-spin" /> : 'הוסף'}
+              <input className="input flex-1 text-sm" placeholder="שם המשימה..." value={newTask}
+                onChange={e => setNewTask(e.target.value)} onKeyDown={e => e.key === 'Enter' && addTask()} autoFocus />
+              <button onClick={addTask} className="btn-primary text-xs py-2 px-4" disabled={busy}>
+                {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'הוסף'}
               </button>
-              <button onClick={() => setAddingTask(false)} className="btn-secondary text-sm">
-                ביטול
-              </button>
+              <button onClick={() => setAdding(false)} className="btn-ghost text-xs py-2 px-4">ביטול</button>
             </div>
           ) : (
-            <button
-              onClick={() => setAddingTask(true)}
-              className="card p-4 w-full text-sm text-surface-400 hover:text-surface-600 hover:bg-surface-50 transition-colors flex items-center gap-2 justify-center"
-            >
-              <Plus className="w-4 h-4" />
-              הוסף משימה
+            <button onClick={() => setAdding(true)}
+              className="card w-full py-3 text-sm text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors flex items-center gap-2 justify-center">
+              <Plus className="w-4 h-4" /> הוסף משימה
             </button>
           )}
         </div>
       )}
 
-      {/* Milestones Tab */}
-      {activeTab === 'milestones' && (
-        <div className="card">
-          {project.milestones.length === 0 ? (
-            <div className="p-8 text-center">
-              <Flag className="w-10 h-10 text-surface-300 mx-auto mb-3" />
-              <p className="text-sm text-surface-400">אין אבני דרך בפרויקט זה</p>
-            </div>
-          ) : (
-            <div className="divide-y divide-surface-100">
-              {project.milestones.map((ms: any, i: number) => (
-                <div key={ms.id} className="p-4 flex items-center gap-4">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                    ms.status === 'reached'
-                      ? 'bg-green-100 text-green-700'
-                      : ms.status === 'missed'
-                        ? 'bg-red-100 text-red-700'
-                        : 'bg-primary-100 text-primary-700'
-                  }`}>
-                    {i + 1}
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-surface-800">{ms.name}</p>
-                    <p className="text-xs text-surface-400">{formatDate(ms.date)}</p>
-                  </div>
-                  <span className={`badge ${getStatusColor(ms.status)}`}>
-                    {getStatusLabel(ms.status)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Gantt Tab */}
-      {activeTab === 'gantt' && (
-        <div className="card overflow-x-auto">
-          {project.tasks.filter((t: any) => t.startDate).length === 0 ? (
-            <div className="p-8 text-center">
-              <Clock className="w-10 h-10 text-surface-300 mx-auto mb-3" />
-              <p className="text-sm text-surface-400">אין משימות עם תאריכים להצגת תרשים גנט</p>
-            </div>
-          ) : (
-            <div className="min-w-[600px]">
-              {/* Header */}
-              <div className="flex border-b border-surface-200 bg-surface-50">
-                <div className="w-48 shrink-0 p-3 text-xs font-medium text-surface-500">משימה</div>
-                <div className="flex-1 p-3 text-xs font-medium text-surface-500 flex justify-between">
-                  <span>{formatDate(ganttStartDate)}</span>
-                  <span>{formatDate(ganttEndDate)}</span>
-                </div>
+      {/* ═══ Gantt ═══ */}
+      {tab === 'gantt' && (
+        <>
+          {/* Desktop Gantt */}
+          <div className="hidden md:block card overflow-x-auto">
+            {tasksWithDates.length === 0 ? (
+              <div className="py-12 text-center">
+                <GanttChart className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                <p className="text-sm text-slate-400">אין משימות עם תאריכים להצגת גאנט</p>
               </div>
-
-              {/* Rows */}
-              {project.tasks.filter((t: any) => t.startDate).map((task: any) => {
-                const taskStart = new Date(task.startDate)
-                const taskEnd = task.endDate ? new Date(task.endDate) : new Date(taskStart.getTime() + task.duration * 24 * 60 * 60 * 1000)
-                const startOffset = Math.max(0, (taskStart.getTime() - ganttStartDate.getTime()) / (1000 * 60 * 60 * 24))
-                const taskDuration = Math.max(1, (taskEnd.getTime() - taskStart.getTime()) / (1000 * 60 * 60 * 24))
-                const leftPct = (startOffset / totalDays) * 100
-                const widthPct = Math.min((taskDuration / totalDays) * 100, 100 - leftPct)
-
-                return (
-                  <div key={task.id} className="flex border-b border-surface-50 hover:bg-surface-50 transition-colors">
-                    <div className="w-48 shrink-0 p-3 text-xs text-surface-700 truncate flex items-center gap-2">
-                      {getTaskIcon(task.status)}
-                      {task.name}
-                    </div>
-                    <div className="flex-1 p-3 relative">
-                      <div
-                        className={`gantt-bar absolute h-6 top-1/2 -translate-y-1/2 ${
-                          task.isCritical ? 'bg-red-400' :
-                          task.status === 'completed' ? 'bg-green-400' :
-                          task.status === 'in_progress' ? 'bg-blue-400' :
-                          'bg-primary-300'
-                        }`}
-                        style={{
-                          right: `${leftPct}%`,
-                          width: `${widthPct}%`,
-                          minWidth: '8px',
-                        }}
-                        title={`${task.name}: ${formatDate(taskStart)} - ${formatDate(taskEnd)}`}
-                      />
-                    </div>
+            ) : (
+              <div className="min-w-[700px]">
+                {/* Header */}
+                <div className="flex bg-slate-50 border-b border-slate-200">
+                  <div className="w-52 shrink-0 px-4 py-2.5 text-xs font-semibold text-slate-500">Task</div>
+                  <div className="w-16 shrink-0 px-2 py-2.5 text-xs font-semibold text-slate-500 text-center">Status</div>
+                  <div className="flex-1 px-4 py-2.5 text-xs font-semibold text-slate-500 flex justify-between">
+                    <span>{formatDateShort(ganttStart)}</span>
+                    <span>{formatDateShort(ganttEnd)}</span>
                   </div>
-                )
-              })}
+                </div>
+                {/* Rows */}
+                {tasksWithDates.map((task: any) => {
+                  const ts = new Date(task.startDate)
+                  const te = task.endDate ? new Date(task.endDate) : new Date(ts.getTime() + task.duration * 86400000)
+                  const startOff = Math.max(0, (ts.getTime() - ganttStart.getTime()) / 86400000)
+                  const dur = Math.max(1, (te.getTime() - ts.getTime()) / 86400000)
+                  const leftPct = (startOff / totalDays) * 100
+                  const widthPct = Math.min((dur / totalDays) * 100, 100 - leftPct)
+                  const barColor = task.isCritical ? 'bg-red-400' :
+                    task.status === 'completed' ? 'bg-emerald-400' :
+                    task.status === 'in_progress' ? 'bg-brand-400' : 'bg-slate-300'
 
-              {/* Milestones on Gantt */}
-              {project.milestones.map((ms: any) => {
-                const msDate = new Date(ms.date)
-                const offset = (msDate.getTime() - ganttStartDate.getTime()) / (1000 * 60 * 60 * 24)
-                const pct = (offset / totalDays) * 100
-                if (pct < 0 || pct > 100) return null
-
-                return (
-                  <div key={ms.id} className="flex border-b border-surface-50">
-                    <div className="w-48 shrink-0 p-3 text-xs text-amber-600 font-medium truncate flex items-center gap-2">
-                      🏁 {ms.name}
-                    </div>
-                    <div className="flex-1 p-3 relative">
-                      <div
-                        className="absolute top-0 bottom-0 w-0.5 bg-amber-400"
-                        style={{ right: `${pct}%` }}
-                      >
-                        <div className="w-3 h-3 bg-amber-400 rotate-45 absolute -top-0.5 -right-[5px]" />
+                  return (
+                    <div key={task.id} className="flex border-b border-slate-50 hover:bg-slate-50/60 transition-colors">
+                      <div className="w-52 shrink-0 px-4 py-2.5 text-xs text-slate-700 truncate flex items-center gap-2">
+                        {icon(task.status)}
+                        <span className="truncate">{task.name}</span>
+                      </div>
+                      <div className="w-16 shrink-0 px-2 py-2.5 flex items-center justify-center">
+                        <span className={`${statusChipClass(task.status)} text-2xs`}>{statusLabel(task.status)}</span>
+                      </div>
+                      <div className="flex-1 px-4 py-2.5 relative">
+                        <div className={`absolute h-5 top-1/2 -translate-y-1/2 rounded ${barColor}`}
+                          style={{ right: `${leftPct}%`, width: `${widthPct}%`, minWidth: '6px' }}
+                          title={`${task.name}: ${formatDateShort(ts)} → ${formatDateShort(te)}`} />
                       </div>
                     </div>
+                  )
+                })}
+                {/* Milestones */}
+                {project.milestones.map((ms: any) => {
+                  const d = new Date(ms.date)
+                  const off = (d.getTime() - ganttStart.getTime()) / 86400000
+                  const pctPos = (off / totalDays) * 100
+                  if (pctPos < 0 || pctPos > 100) return null
+                  return (
+                    <div key={ms.id} className="flex border-b border-slate-50">
+                      <div className="w-52 shrink-0 px-4 py-2.5 text-xs text-amber-600 font-medium truncate flex items-center gap-2">
+                        <Flag className="w-3.5 h-3.5" /> {ms.name}
+                      </div>
+                      <div className="w-16 shrink-0" />
+                      <div className="flex-1 px-4 py-2.5 relative">
+                        <div className="absolute top-0 bottom-0 w-px bg-amber-400" style={{ right: `${pctPos}%` }}>
+                          <div className="w-2.5 h-2.5 bg-amber-400 rotate-45 absolute -top-0.5 -right-[4px]" />
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Mobile Gantt → Phase cards */}
+          <div className="md:hidden space-y-3">
+            {project.phases.length === 0 && tasksWithDates.length === 0 ? (
+              <div className="card py-12 text-center">
+                <GanttChart className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+                <p className="text-sm text-slate-400">אין נתונים להצגה</p>
+              </div>
+            ) : (
+              project.phases.map((phase: any) => {
+                const phaseTasks = phase.tasks || []
+                const pDone = phaseTasks.filter((t: any) => t.status === 'completed').length
+                const pProg = phaseTasks.length > 0 ? Math.round((pDone / phaseTasks.length) * 100) : 0
+                return (
+                  <div key={phase.id} className="card p-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="text-sm font-medium text-slate-800">{phase.name}</h4>
+                      <span className="text-xs text-slate-500">{pDone}/{phaseTasks.length}</span>
+                    </div>
+                    <div className="progress-track mb-2">
+                      <div className="progress-fill bg-brand-500" style={{ width: `${pProg}%` }} />
+                    </div>
+                    <div className="flex items-center gap-3 text-2xs text-slate-400">
+                      <span>{formatDateShort(phase.startDate)} → {formatDateShort(phase.endDate)}</span>
+                      <span className={statusChipClass(phase.status)}>{statusLabel(phase.status)}</span>
+                    </div>
                   </div>
                 )
-              })}
+              })
+            )}
+            {/* Mobile milestones */}
+            {project.milestones.length > 0 && (
+              <div className="card p-4">
+                <h4 className="text-sm font-medium text-slate-800 mb-2">אבני דרך</h4>
+                {project.milestones.map((ms: any, i: number) => (
+                  <div key={ms.id} className="flex items-center gap-2 py-1.5">
+                    <span className="w-5 h-5 rounded-full bg-amber-100 flex items-center justify-center text-2xs font-bold text-amber-600">{i + 1}</span>
+                    <span className="flex-1 text-xs text-slate-700">{ms.name}</span>
+                    <span className="text-2xs text-slate-400">{formatDateShort(ms.date)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* ═══ Milestones ═══ */}
+      {tab === 'milestones' && (
+        <div className="card">
+          {project.milestones.length === 0 ? (
+            <div className="py-12 text-center">
+              <Flag className="w-10 h-10 text-slate-200 mx-auto mb-3" />
+              <p className="text-sm text-slate-400">אין אבני דרך בפרויקט זה</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {project.milestones.map((ms: any, i: number) => (
+                <div key={ms.id} className="px-5 py-3.5 flex items-center gap-3">
+                  <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
+                    ms.status === 'reached' ? 'bg-emerald-100 text-emerald-700' :
+                    ms.status === 'missed' ? 'bg-red-100 text-red-700' :
+                    'bg-brand-50 text-brand-700'
+                  }`}>{i + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-slate-800">{ms.name}</p>
+                    <p className="text-xs text-slate-400">{formatDate(ms.date)}</p>
+                  </div>
+                  <span className={statusChipClass(ms.status)}>{statusLabel(ms.status)}</span>
+                </div>
+              ))}
             </div>
           )}
         </div>

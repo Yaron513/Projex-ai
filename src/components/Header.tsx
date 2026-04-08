@@ -1,41 +1,34 @@
 'use client'
 
-import { Bell, Search, User } from 'lucide-react'
+import { Bell, Search } from 'lucide-react'
 
-interface HeaderProps {
-  title?: string
-}
-
-export default function Header({ title }: HeaderProps) {
+export default function Header() {
   return (
-    <header className="h-16 bg-white border-b border-surface-200 flex items-center justify-between px-6">
-      <div className="flex items-center gap-4">
-        {title && <h2 className="text-lg font-semibold text-surface-800">{title}</h2>}
+    <header className="hidden lg:flex h-14 bg-white border-b border-slate-200 items-center justify-between px-6">
+      {/* Search */}
+      <div className="relative w-72">
+        <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          type="text"
+          placeholder="חיפוש פרויקטים, משימות..."
+          className="w-full pr-9 pl-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm text-slate-700
+                     placeholder:text-slate-400 transition-colors
+                     focus:outline-none focus:bg-white focus:border-brand-400 focus:ring-2 focus:ring-brand-500/10"
+        />
       </div>
 
-      <div className="flex items-center gap-3">
-        {/* Search */}
-        <div className="relative hidden md:block">
-          <Search className="w-4 h-4 text-surface-400 absolute right-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="חיפוש..."
-            className="pr-10 pl-4 py-2 rounded-lg border border-surface-200 bg-surface-50 text-sm
-                       focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 w-64"
-          />
-        </div>
-
-        {/* Notifications */}
-        <button className="relative p-2 rounded-lg hover:bg-surface-50 transition-colors">
-          <Bell className="w-5 h-5 text-surface-500" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full" />
+      {/* Actions */}
+      <div className="flex items-center gap-2">
+        <button className="relative p-2 rounded-lg hover:bg-slate-50 transition-colors">
+          <Bell className="w-[18px] h-[18px] text-slate-500" />
+          <span className="absolute top-2 right-2 w-1.5 h-1.5 bg-red-500 rounded-full" />
         </button>
-
-        {/* User */}
-        <button className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-surface-50 transition-colors">
-          <div className="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center">
-            <User className="w-4 h-4 text-primary-600" />
+        <div className="w-px h-5 bg-slate-200 mx-1" />
+        <button className="flex items-center gap-2 py-1.5 px-2 rounded-lg hover:bg-slate-50 transition-colors">
+          <div className="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center">
+            <span className="text-xs font-bold text-brand-700">מ</span>
           </div>
+          <span className="text-sm text-slate-600">מנהל</span>
         </button>
       </div>
     </header>

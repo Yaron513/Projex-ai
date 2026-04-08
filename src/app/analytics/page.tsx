@@ -1,8 +1,7 @@
 import { prisma } from '@/lib/prisma'
-import { BarChart3 } from 'lucide-react'
 import AnalyticsClient from './AnalyticsClient'
 
-async function getAnalyticsData() {
+async function getData() {
   const [projects, tasks, milestones, goals] = await Promise.all([
     prisma.project.findMany({ include: { tasks: true } }),
     prisma.task.findMany(),
@@ -10,80 +9,42 @@ async function getAnalyticsData() {
     prisma.goal.findMany(),
   ])
 
-  // Task status distribution
-  const tasksByStatus = {
-    pending: tasks.filter(t => t.status === 'pending').length,
-    in_progress: tasks.filter(t => t.status === 'in_progress').length,
-    completed: tasks.filter(t => t.status === 'completed').length,
-    blocked: tasks.filter(t => t.status === 'blocked').length,
+  const byStatus = (arr: any[], field = 'status') => {
+    const m: Record<string, number> = {}
+    arr.forEach(i => { m[i[field]] = (m[i[field]] || 0) + 1 })
+    return m
   }
 
-  // Priority distribution
-  const tasksByPriority = {
-    critical: tasks.filter(t => t.priority === 'critical').length,
-    high: tasks.filter(t => t.priority === 'high').length,
-    medium: tasks.filter(t => t.priority === 'medium').length,
-    low: tasks.filter(t => t.priority === 'low').length,
-  }
+  const taskStatus = byStatus(tasks)
+  const taskPriority = byStatus(tasks, 'priority')
+  const projectStatus = byStatus(projects)
 
-  // Project status distribution
-  const projectsByStatus = {
-    planning: projects.filter(p => p.status === 'planning').length,
-    active: projects.filter(p => p.status === 'active').length,
-    on_hold: projects.filter(p => p.status === 'on_hold').length,
-    completed: projects.filter(p => p.status === 'completed').length,
-  }
-
-  // Project progress
   const projectProgress = projects.map(p => {
-    const done = p.tasks.filter(t => t.status === 'completed').length
-    const total = p.tasks.length
-    return {
-      name: p.name.length > 20 ? p.name.substring(0, 20) + '...' : p.name,
-      progress: total > 0 ? Math.round((done / total) * 100) : p.progress,
-      tasks: total,
-    }
+    const d = p.tasks.filter((t: any) => t.status === 'completed').length
+    return { name: p.name.length > 25 ? p.name.slice(0, 25) + '...' : p.name, progress: p.tasks.length > 0 ? Math.round((d / p.tasks.length) * 100) : p.progress, total: p.tasks.length }
   })
 
-  // Milestones
-  const milestonesReached = milestones.filter(m => m.status === 'reached').length
-  const milestonesMissed = milestones.filter(m => m.status === 'missed').length
-  const milestonesPending = milestones.filter(m => m.status === 'pending').length
-
-  // Goals
-  const goalsAchieved = goals.filter(g => g.status === 'achieved').length
-  const goalsActive = goals.filter(g => g.status === 'active').length
-  const goalsAtRisk = goals.filter(g => g.status === 'at_risk').length
-
   return {
-    summary: {
-      totalProjects: projects.length,
-      totalTasks: tasks.length,
-      completionRate: tasks.length > 0 ? Math.round((tasksByStatus.completed / tasks.length) * 100) : 0,
-      activeGoals: goalsActive,
-    },
-    tasksByStatus,
-    tasksByPriority,
-    projectsByStatus,
+    totalProjects: projects.length,
+    totalTasks: tasks.length,
+    completedTasks: taskStatus['completed'] || 0,
+    taskStatus: { pending: taskStatus['pending'] || 0, in_progress: taskStatus['in_progress'] || 0, completed: taskStatus['completed'] || 0, blocked: taskStatus['blocked'] || 0 },
+    taskPriority: { critical: taskPriority['critical'] || 0, high: taskPriority['high'] || 0, medium: taskPriority['medium'] || 0, low: taskPriority['low'] || 0 },
+    projectStatus: { planning: projectStatus['planning'] || 0, active: projectStatus['active'] || 0, on_hold: projectStatus['on_hold'] || 0, completed: projectStatus['completed'] || 0 },
     projectProgress,
-    milestones: { reached: milestonesReached, missed: milestonesMissed, pending: milestonesPending },
-    goals: { achieved: goalsAchieved, active: goalsActive, atRisk: goalsAtRisk },
+    milestones: { reached: milestones.filter(m => m.status === 'reached').length, pending: milestones.filter(m => m.status === 'pending').length, missed: milestones.filter(m => m.status === 'missed').length },
+    goals: { achieved: goals.filter(g => g.status === 'achieved').length, active: goals.filter(g => g.status === 'active').length, atRisk: goals.filter(g => g.status === 'at_risk').length },
   }
 }
 
 export default async function AnalyticsPage() {
-  const data = await getAnalyticsData()
-
+  const data = await getData()
   return (
-    <div className="page-container">
-      <div className="mb-6">
-        <h1 className="page-title flex items-center gap-2">
-          <BarChart3 className="w-7 h-7 text-primary-600" />
-          ניתוח מתקדם
-        </h1>
-        <p className="page-subtitle">סטטיסטיקות, תובנות וניתוח ביצועים</p>
+    <div className="page-shell">
+      <div className="page-header">
+        <h1 className="page-title">ניתוח מתקדם</h1>
+        <p className="page-desc">סטטיסטיקות, תובנות וניתוח ביצועים</p>
       </div>
-
       <AnalyticsClient data={data} />
     </div>
   )

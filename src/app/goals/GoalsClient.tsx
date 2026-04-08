@@ -3,118 +3,47 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  Plus,
-  Target,
-  TrendingUp,
-  AlertTriangle,
-  CheckCircle2,
-  Loader2,
-  X,
-  Edit3,
-  Trash2,
+  Plus, Target, TrendingUp, AlertTriangle,
+  CheckCircle2, Loader2, X, Edit3, Trash2,
 } from 'lucide-react'
-import { getStatusColor, getStatusLabel, formatDate } from '@/lib/utils'
+import { statusChipClass, statusLabel, formatDate } from '@/lib/utils'
 
 interface Goal {
-  id: string
-  name: string
-  description: string
-  targetValue: number
-  currentValue: number
-  unit: string
-  dueDate: string | null
-  status: string
-  projectId: string | null
-  project?: { id: string; name: string } | null
-  createdAt: string
+  id: string; name: string; description: string; targetValue: number; currentValue: number
+  unit: string; dueDate: string | null; status: string; projectId: string | null
+  project?: { id: string; name: string } | null; createdAt: string
 }
 
-interface Props {
-  initialGoals: Goal[]
-  projects: { id: string; name: string }[]
-}
+interface Props { initialGoals: Goal[]; projects: { id: string; name: string }[] }
 
 export default function GoalsClient({ initialGoals, projects }: Props) {
   const router = useRouter()
   const [showForm, setShowForm] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState({
-    name: '',
-    description: '',
-    targetValue: '100',
-    currentValue: '0',
-    unit: '%',
-    dueDate: '',
-    projectId: '',
-  })
+  const [editId, setEditId] = useState<string | null>(null)
+  const [f, setF] = useState({ name: '', description: '', targetValue: '100', currentValue: '0', unit: '%', dueDate: '', projectId: '' })
 
-  const resetForm = () => {
-    setForm({ name: '', description: '', targetValue: '100', currentValue: '0', unit: '%', dueDate: '', projectId: '' })
-    setEditingId(null)
-    setShowForm(false)
-  }
+  const reset = () => { setF({ name: '', description: '', targetValue: '100', currentValue: '0', unit: '%', dueDate: '', projectId: '' }); setEditId(null); setShowForm(false) }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.name.trim()) return
+    if (!f.name.trim()) return
     setSaving(true)
-
-    const payload = {
-      name: form.name,
-      description: form.description,
-      targetValue: parseFloat(form.targetValue) || 100,
-      currentValue: parseFloat(form.currentValue) || 0,
-      unit: form.unit,
-      dueDate: form.dueDate || null,
-      projectId: form.projectId || null,
-    }
-
-    if (editingId) {
-      await fetch(`/api/goals/${editingId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-    } else {
-      await fetch('/api/goals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-    }
-
-    resetForm()
-    setSaving(false)
-    router.refresh()
+    const body = { name: f.name, description: f.description, targetValue: parseFloat(f.targetValue) || 100, currentValue: parseFloat(f.currentValue) || 0, unit: f.unit, dueDate: f.dueDate || null, projectId: f.projectId || null }
+    if (editId) await fetch(`/api/goals/${editId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    else await fetch('/api/goals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    reset(); setSaving(false); router.refresh()
   }
 
-  const editGoal = (goal: Goal) => {
-    setForm({
-      name: goal.name,
-      description: goal.description,
-      targetValue: String(goal.targetValue),
-      currentValue: String(goal.currentValue),
-      unit: goal.unit,
-      dueDate: goal.dueDate ? goal.dueDate.split('T')[0] : '',
-      projectId: goal.projectId || '',
-    })
-    setEditingId(goal.id)
-    setShowForm(true)
+  const edit = (g: Goal) => {
+    setF({ name: g.name, description: g.description, targetValue: String(g.targetValue), currentValue: String(g.currentValue), unit: g.unit, dueDate: g.dueDate?.split('T')[0] || '', projectId: g.projectId || '' })
+    setEditId(g.id); setShowForm(true)
   }
 
-  const deleteGoal = async (id: string) => {
-    if (!confirm('האם למחוק יעד זה?')) return
-    await fetch(`/api/goals/${id}`, { method: 'DELETE' })
-    router.refresh()
-  }
+  const del = async (id: string) => { if (!confirm('למחוק יעד זה?')) return; await fetch(`/api/goals/${id}`, { method: 'DELETE' }); router.refresh() }
 
-  const updateProgress = async (goalId: string, newValue: number) => {
-    await fetch(`/api/goals/${goalId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentValue: newValue }),
-    })
+  const updateProg = async (id: string, val: number) => {
+    await fetch(`/api/goals/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ currentValue: val }) })
     router.refresh()
   }
 
@@ -124,240 +53,97 @@ export default function GoalsClient({ initialGoals, projects }: Props) {
 
   return (
     <div>
-      {/* Summary Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div className="card p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
-            <Target className="w-5 h-5 text-blue-600" />
-          </div>
-          <div>
-            <p className="text-xl font-bold text-surface-900">{initialGoals.length}</p>
-            <p className="text-xs text-surface-500">סה״כ יעדים</p>
-          </div>
-        </div>
-        <div className="card p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
-            <CheckCircle2 className="w-5 h-5 text-green-600" />
-          </div>
-          <div>
-            <p className="text-xl font-bold text-surface-900">{achieved}</p>
-            <p className="text-xs text-surface-500">הושגו</p>
-          </div>
-        </div>
-        <div className="card p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-primary-100 flex items-center justify-center">
-            <TrendingUp className="w-5 h-5 text-primary-600" />
-          </div>
-          <div>
-            <p className="text-xl font-bold text-surface-900">{active}</p>
-            <p className="text-xs text-surface-500">פעילים</p>
-          </div>
-        </div>
-        <div className="card p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
-            <AlertTriangle className="w-5 h-5 text-orange-600" />
-          </div>
-          <div>
-            <p className="text-xl font-bold text-surface-900">{atRisk}</p>
-            <p className="text-xs text-surface-500">בסיכון</p>
-          </div>
-        </div>
+      {/* Summary */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+        <MiniStat icon={Target} label="סה״כ" value={initialGoals.length} color="brand" />
+        <MiniStat icon={CheckCircle2} label="הושגו" value={achieved} color="emerald" />
+        <MiniStat icon={TrendingUp} label="פעילים" value={active} color="teal" />
+        <MiniStat icon={AlertTriangle} label="בסיכון" value={atRisk} color="orange" />
       </div>
 
-      {/* Add Goal Button / Form */}
+      {/* Form */}
       {showForm ? (
-        <form onSubmit={handleSubmit} className="card p-6 mb-6 animate-fade-in">
+        <form onSubmit={submit} className="card p-5 mb-5 animate-fade-in">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold text-surface-800">
-              {editingId ? 'ערוך יעד' : 'יעד חדש'}
-            </h3>
-            <button type="button" onClick={resetForm} className="p-1 hover:bg-surface-100 rounded">
-              <X className="w-4 h-4 text-surface-400" />
-            </button>
+            <h3 className="text-sm font-semibold text-slate-800">{editId ? 'ערוך יעד' : 'יעד חדש'}</h3>
+            <button type="button" onClick={reset} className="p-1 hover:bg-slate-100 rounded"><X className="w-4 h-4 text-slate-400" /></button>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-surface-700 mb-1">שם היעד *</label>
-              <input
-                type="text"
-                className="input"
-                placeholder="לדוגמה: השלמת 80% מהמשימות"
-                value={form.name}
-                onChange={e => setForm({ ...form, name: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-surface-700 mb-1">פרויקט</label>
-              <select
-                className="input"
-                value={form.projectId}
-                onChange={e => setForm({ ...form, projectId: e.target.value })}
-              >
-                <option value="">ללא פרויקט</option>
-                {projects.map(p => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+            <Field label="שם היעד *"><input className="input text-sm" placeholder="לדוגמה: השלמת 80% מהמשימות" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} required /></Field>
+            <Field label="פרויקט">
+              <select className="input text-sm" value={f.projectId} onChange={e => setF({ ...f, projectId: e.target.value })}>
+                <option value="">ללא</option>
+                {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
-            </div>
+            </Field>
           </div>
-
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-surface-700 mb-1">תיאור</label>
-            <textarea
-              className="textarea"
-              rows={2}
-              placeholder="תיאור היעד..."
-              value={form.description}
-              onChange={e => setForm({ ...form, description: e.target.value })}
-            />
+          <Field label="תיאור"><textarea className="textarea text-sm" rows={2} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></Field>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3 mb-4">
+            <Field label="ערך יעד"><input type="number" className="input text-sm" value={f.targetValue} onChange={e => setF({ ...f, targetValue: e.target.value })} /></Field>
+            <Field label="ערך נוכחי"><input type="number" className="input text-sm" value={f.currentValue} onChange={e => setF({ ...f, currentValue: e.target.value })} /></Field>
+            <Field label="יחידה"><input className="input text-sm" value={f.unit} onChange={e => setF({ ...f, unit: e.target.value })} /></Field>
+            <Field label="תאריך יעד"><input type="date" className="input text-sm" value={f.dueDate} onChange={e => setF({ ...f, dueDate: e.target.value })} /></Field>
           </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-surface-700 mb-1">ערך יעד</label>
-              <input
-                type="number"
-                className="input"
-                value={form.targetValue}
-                onChange={e => setForm({ ...form, targetValue: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-surface-700 mb-1">ערך נוכחי</label>
-              <input
-                type="number"
-                className="input"
-                value={form.currentValue}
-                onChange={e => setForm({ ...form, currentValue: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-surface-700 mb-1">יחידת מידה</label>
-              <input
-                type="text"
-                className="input"
-                placeholder="%"
-                value={form.unit}
-                onChange={e => setForm({ ...form, unit: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-surface-700 mb-1">תאריך יעד</label>
-              <input
-                type="date"
-                className="input"
-                value={form.dueDate}
-                onChange={e => setForm({ ...form, dueDate: e.target.value })}
-              />
-            </div>
-          </div>
-
           <div className="flex gap-3">
-            <button type="submit" className="btn-primary flex items-center gap-2" disabled={saving}>
+            <button type="submit" className="btn-primary text-sm" disabled={saving}>
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Target className="w-4 h-4" />}
-              {editingId ? 'עדכן' : 'צור יעד'}
+              {editId ? 'עדכן' : 'צור יעד'}
             </button>
-            <button type="button" onClick={resetForm} className="btn-secondary">
-              ביטול
-            </button>
+            <button type="button" onClick={reset} className="btn-secondary text-sm">ביטול</button>
           </div>
         </form>
       ) : (
-        <button
-          onClick={() => setShowForm(true)}
-          className="card p-4 w-full mb-6 text-sm text-surface-400 hover:text-surface-600 hover:bg-surface-50 transition-colors flex items-center gap-2 justify-center"
-        >
-          <Plus className="w-4 h-4" />
-          הוסף יעד חדש
+        <button onClick={() => setShowForm(true)} className="card w-full py-3 mb-5 text-sm text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors flex items-center gap-2 justify-center">
+          <Plus className="w-4 h-4" /> הוסף יעד חדש
         </button>
       )}
 
-      {/* Goals List */}
+      {/* Goals list */}
       {initialGoals.length === 0 ? (
-        <div className="card p-12 text-center">
-          <Target className="w-16 h-16 text-surface-300 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-surface-700 mb-2">אין יעדים עדיין</h3>
-          <p className="text-surface-400 max-w-sm mx-auto">
-            הגדר יעדים למעקב אחר ההתקדמות של הפרויקטים שלך
-          </p>
+        <div className="card py-16 text-center">
+          <Target className="w-12 h-12 text-slate-200 mx-auto mb-3" />
+          <h3 className="text-base font-semibold text-slate-700 mb-1">אין יעדים עדיין</h3>
+          <p className="text-sm text-slate-400">הגדר יעדים למעקב אחר ההתקדמות</p>
         </div>
       ) : (
         <div className="space-y-3">
-          {initialGoals.map((goal) => {
-            const progress = goal.targetValue > 0
-              ? Math.min(100, Math.round((goal.currentValue / goal.targetValue) * 100))
-              : 0
-
+          {initialGoals.map(g => {
+            const prog = g.targetValue > 0 ? Math.min(100, Math.round((g.currentValue / g.targetValue) * 100)) : 0
+            const barColor = prog >= 100 ? 'bg-emerald-500' : prog >= 60 ? 'bg-brand-500' : prog >= 30 ? 'bg-amber-400' : 'bg-slate-300'
             return (
-              <div key={goal.id} className="card p-5 animate-fade-in">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="font-medium text-surface-800">{goal.name}</h3>
-                      <span className={`badge ${getStatusColor(goal.status)}`}>
-                        {getStatusLabel(goal.status)}
-                      </span>
+              <div key={g.id} className="card p-4 md:p-5">
+                <div className="flex items-start justify-between mb-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-medium text-slate-800">{g.name}</h3>
+                      <span className={statusChipClass(g.status)}>{statusLabel(g.status)}</span>
                     </div>
-                    {goal.description && (
-                      <p className="text-sm text-surface-500">{goal.description}</p>
-                    )}
-                    <div className="flex items-center gap-3 mt-1">
-                      {goal.project && (
-                        <span className="text-xs text-primary-600">{goal.project.name}</span>
-                      )}
-                      {goal.dueDate && (
-                        <span className="text-xs text-surface-400">יעד: {formatDate(goal.dueDate)}</span>
-                      )}
+                    {g.description && <p className="text-xs text-slate-500 mt-0.5">{g.description}</p>}
+                    <div className="flex items-center gap-3 mt-1 text-2xs text-slate-400">
+                      {g.project && <span className="text-brand-600">{g.project.name}</span>}
+                      {g.dueDate && <span>יעד: {formatDate(g.dueDate)}</span>}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => editGoal(goal)}
-                      className="p-1.5 rounded hover:bg-surface-100 text-surface-400 hover:text-surface-600 transition-colors"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => deleteGoal(goal.id)}
-                      className="p-1.5 rounded hover:bg-red-50 text-surface-400 hover:text-red-500 transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button onClick={() => edit(g)} className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"><Edit3 className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => del(g.id)} className="p-1.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-500 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
                   </div>
                 </div>
 
-                {/* Progress Bar */}
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 h-3 bg-surface-100 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full animate-progress ${
-                        progress >= 100 ? 'bg-green-500' :
-                        progress >= 60 ? 'bg-primary-500' :
-                        progress >= 30 ? 'bg-amber-500' :
-                        'bg-surface-300'
-                      }`}
-                      style={{ width: `${progress}%` }}
-                    />
+                {/* Progress */}
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="progress-track flex-1 h-2">
+                    <div className={`progress-fill h-2 rounded-full ${barColor}`} style={{ width: `${prog}%` }} />
                   </div>
-                  <span className="text-sm font-medium text-surface-700 w-20 text-left">
-                    {goal.currentValue}/{goal.targetValue} {goal.unit}
-                  </span>
+                  <span className="text-xs font-medium text-slate-600 w-20 text-left">{g.currentValue}/{g.targetValue} {g.unit}</span>
                 </div>
 
-                {/* Quick Update Slider */}
-                <div className="mt-3 flex items-center gap-3">
-                  <span className="text-xs text-surface-400">עדכון מהיר:</span>
-                  <input
-                    type="range"
-                    min="0"
-                    max={goal.targetValue}
-                    step={goal.targetValue > 10 ? Math.round(goal.targetValue / 20) : 1}
-                    defaultValue={goal.currentValue}
-                    onChange={(e) => updateProgress(goal.id, parseFloat(e.target.value))}
-                    className="flex-1 h-1 accent-primary-600"
-                  />
+                {/* Slider */}
+                <div className="flex items-center gap-2">
+                  <span className="text-2xs text-slate-400">עדכון:</span>
+                  <input type="range" min={0} max={g.targetValue} step={g.targetValue > 10 ? Math.max(1, Math.round(g.targetValue / 20)) : 1}
+                    defaultValue={g.currentValue} onChange={e => updateProg(g.id, parseFloat(e.target.value))}
+                    className="flex-1 h-1 accent-brand-600" />
                 </div>
               </div>
             )
@@ -366,4 +152,18 @@ export default function GoalsClient({ initialGoals, projects }: Props) {
       )}
     </div>
   )
+}
+
+function MiniStat({ icon: Icon, label, value, color }: { icon: any; label: string; value: number; color: string }) {
+  const c: Record<string, string> = { brand: 'bg-brand-50 text-brand-600', emerald: 'bg-emerald-50 text-emerald-600', teal: 'bg-teal-50 text-teal-600', orange: 'bg-orange-50 text-orange-600' }
+  return (
+    <div className="card p-4 flex items-center gap-3">
+      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${c[color]}`}><Icon className="w-4 h-4" /></div>
+      <div><p className="text-lg font-bold text-slate-900">{value}</p><p className="text-2xs text-slate-500">{label}</p></div>
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div><label className="block text-xs font-medium text-slate-600 mb-1">{label}</label>{children}</div>
 }
